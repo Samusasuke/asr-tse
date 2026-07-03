@@ -1,0 +1,5 @@
+## Ablation 3 — learned softmax layer mix (the primary conditioning path).
+_base: ../base.yaml
+network_annotation:
+  layers: all
+  layer_mix: learned

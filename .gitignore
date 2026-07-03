@@ -1,0 +1,23 @@
+# External reference clone (adapted from, not tracked)
+/ClearerVoice-Studio/
+
+# Python env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Data, checkpoints, caches — never committed
+/data/
+/checkpoints/
+/logs/
+/annotation_cache/
+*.pt
+*.ckpt
+*.wav
+*.mp4
+*.npz
+
+# OS
+.DS_Store

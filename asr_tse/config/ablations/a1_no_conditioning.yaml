@@ -1,0 +1,5 @@
+## Ablation 1 — no conditioning. Pure acoustic masker; the floor every other
+## ablation must beat. Ablation 5 (shuffled) must NOT beat this.
+_base: ../base.yaml
+network_annotation:
+  no_conditioning: true

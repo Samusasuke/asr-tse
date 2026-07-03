@@ -1,0 +1,5 @@
+## Ablation 2 — last-layer-only hiddens (no learned layer mix).
+_base: ../base.yaml
+network_annotation:
+  layers: all
+  layer_mix: last_only

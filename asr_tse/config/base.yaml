@@ -1,0 +1,100 @@
+## Base config — ASR-annotation-conditioned TSE (P2).
+## Mirrors ClearerVoice's arg-namespace so its solver/train/warm-start reuse cleanly.
+## Every ablation is a SEPARATE config that overrides this one — never a code branch.
+
+# Log
+seed: 777
+use_cuda: 1
+
+# dataset (Libri2Mix primary; VoxCeleb2 mixtures + WHAM! also supported)
+speaker_no: 2
+mix_lst_path: ./data/Libri2Mix/mixture_data_list_2mix.csv
+audio_direc: ./data/Libri2Mix/audio/
+audio_sr: 16000
+
+# dataloader
+num_workers: 4
+batch_size: 2
+accu_grad: 1
+effec_batch_size: 4
+max_length: 3          # seconds
+
+# ============================================================================
+# ANNOTATION conditioning (replaces ClearerVoice's `network_reference` visual block)
+# ============================================================================
+network_annotation:
+  annotator: stub               # stub | qwen_tsasr  (frozen TS-ASR Qwen)
+  cache_dir: ./annotation_cache # training reads hiddens from here — never calls the LLM online
+
+  # ---- THREE WEIGHT-DROP PLACEHOLDERS ----------------------------------------
+  # Unknown until the Qwen checkpoint arrives. Placeholder defaults ONLY — never
+  # treat as constants. Weight-drop day = edit these three lines, not a refactor.
+  hidden_dim: 2048              # PLACEHOLDER: Qwen hidden width D
+  frame_rate: 25                # PLACEHOLDER: audio-token frame rate (Hz), aligns to mixture
+  speaker_embedding:            # PLACEHOLDER: Qwen's PINNED input extractor (hard constraint)
+    name: PLACEHOLDER_qwen_input_extractor
+    dim: 192
+  # ---------------------------------------------------------------------------
+
+  num_layers_total: 36          # PLACEHOLDER: Qwen layer count (upper bound for layer selection)
+  layers: all                   # 'all' or explicit list e.g. [12, 24, 35]
+  layer_mix: learned            # learned | last_only | fixed  (ablations 2/3)
+  fusion_width: 512             # projection target == network_audio.encoder_out_nchannels
+
+  # cross-attention fusion
+  cross_attention:
+    nhead: 8
+    dropout: 0.0
+    time_pe: true               # time-aware positions align the two frame rates in-attention
+  reinject_every_n_blocks: 0    # 0 = entrance only; N = re-fuse every N MossFormer2 blocks
+
+  # dual pathway: hiddens (primary) + transcript tokens (secondary)
+  use_transcript_tokens: false  # ablation 4 flips this on (tokens instead of / alongside hiddens)
+  vocab_size: 151936
+
+  # cue-dropout augmentation (independent per pathway) -> acoustic fallback
+  cue_dropout:
+    hiddens_p: 0.15             # 10-20%
+    tokens_p: 0.15
+    mode: zeros                 # zeros | wrong_utterance (wrong = dataloader swaps another utt)
+
+  no_conditioning: false        # ablation 1
+  shuffle_annotations: false    # ablation 5 control (dataloader pairs wrong annotation per sample)
+
+# ============================================================================
+# AUDIO backbone (unchanged from ClearerVoice av_mossformer2; warm-started)
+# ============================================================================
+init_from: None                 # warm start: reuse encoder + MossFormer2 trunk + decoder
+causal: 0
+network_audio:
+  backbone: asr_mossformer2      # our annotation-conditioned variant
+  encoder_kernel_size: 16
+  encoder_out_nchannels: 512
+  encoder_in_nchannels: 1
+
+  masknet_numspks: 1
+  masknet_chunksize: 250
+  masknet_numlayers: 1
+  masknet_norm: "ln"
+  masknet_useextralinearlayer: False
+  masknet_extraskipconnection: True
+
+  intra_numlayers: 24
+  intra_nhead: 8
+  intra_dffn: 1024
+  intra_dropout: 0
+  intra_use_positional: True
+  intra_norm_before: True
+
+# warm-start / freezing schedule (spec: freeze/low-LR trunk for first few thousand steps)
+warm_start:
+  reuse: [encoder, masknet, decoder]     # loaded from released AV checkpoint
+  fresh: [layer_mix, projection, cross_attention]  # trained from scratch
+  freeze_trunk_steps: 3000               # trunk frozen/low-LR for this many steps
+  trunk_lr_scale: 0.1                    # after unfreeze, trunk LR = base * this
+
+# optimizer
+loss_type: sisdr
+init_learning_rate: 0.00015
+max_epoch: 150
+clip_grad_norm: 5

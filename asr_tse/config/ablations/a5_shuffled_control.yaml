@@ -1,0 +1,6 @@
+## Ablation 5 — shuffled-annotation control. Each sample is paired with a WRONG
+## utterance's annotation. If this beats ablation 1, the "gains" are parameter
+## artifacts, not information from the cue. Sanity gate, not a model to ship.
+_base: ../base.yaml
+network_annotation:
+  shuffle_annotations: true

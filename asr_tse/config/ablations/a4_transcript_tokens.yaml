@@ -1,0 +1,9 @@
+## Ablation 4 — discrete transcript tokens instead of hiddens.
+## Turns on the secondary (token) pathway; conditioning comes from decoded tokens,
+## not layer hiddens. (Set no_conditioning implicitly via zero-weight hiddens? No —
+## the separator still cross-attends hiddens unless disabled; this ablation is
+## realised by the dataloader feeding token_frames as the KV stream. See DESIGN.md.)
+_base: ../base.yaml
+network_annotation:
+  use_transcript_tokens: true
+  layer_mix: learned      # hiddens pathway present but token pathway is the object of study
